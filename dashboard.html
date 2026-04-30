@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Banking Dashboard - View your account summary">
+  <title>Dashboard | Banking Management System</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Animated background -->
+  <div class="bg-shapes">
+    <div class="shape"></div>
+    <div class="shape"></div>
+    <div class="shape"></div>
+  </div>
+
+  <main class="dashboard-container">
+    <div class="card">
+
+      <!-- Header -->
+      <div class="dashboard-header">
+        <div class="header-left">
+          <p class="greeting">Welcome back</p>
+          <h1>Your Dashboard</h1>
+          <p class="subtitle">Here's your account overview</p>
+        </div>
+      </div>
+
+      <!-- Account Info Tiles -->
+      <div class="info-grid">
+        <div class="info-tile">
+          <div class="tile-label">
+            <svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 4.86-2.16 4.86-4.86S14.7 2.28 12 2.28 7.14 4.44 7.14 7.14 9.3 12 12 12zm0 2.43c-3.24 0-9.72 1.63-9.72 4.86v2.43h19.44v-2.43c0-3.23-6.48-4.86-9.72-4.86z"/></svg>
+            Account ID
+          </div>
+          <div class="tile-value" id="displayAccountId">—</div>
+        </div>
+        <div class="info-tile balance-tile">
+          <div class="tile-label">
+            <svg viewBox="0 0 24 24"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1H6.5c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.88-4.4z"/></svg>
+            Balance
+          </div>
+          <div class="tile-value" id="displayBalance">—</div>
+        </div>
+      </div>
+
+      <!-- Deposit & Withdraw & Transfer -->
+      <div class="actions-grid">
+        <!-- Deposit -->
+        <div class="action-card">
+          <div class="action-title">
+            <svg viewBox="0 0 24 24"><path d="M19 14V6c0-1.1-.9-2-2-2H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zm-2 0H3V6h14v8zm-7-1c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm13-6v11c0 1.1-.9 2-2 2H4v-2h17V7h2z"/></svg>
+            Deposit
+          </div>
+          <form class="action-form" id="depositForm" onsubmit="handleDeposit(event)">
+            <input type="number" id="depositAmount" placeholder="Amount" min="1" step="0.01" required />
+            <button type="submit" class="btn btn-deposit" id="depositButton">Deposit</button>
+          </form>
+        </div>
+        <!-- Withdraw -->
+        <div class="action-card">
+          <div class="action-title">
+            <svg viewBox="0 0 24 24"><path d="M20 6H4c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 10H4V8h16v8zm-8-1c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3z"/></svg>
+            Withdraw
+          </div>
+          <form class="action-form" id="withdrawForm" onsubmit="handleWithdraw(event)">
+            <input type="number" id="withdrawAmount" placeholder="Amount" min="1" step="0.01" required />
+            <button type="submit" class="btn btn-withdraw" id="withdrawButton">Withdraw</button>
+          </form>
+        </div>
+        <!-- Transfer -->
+        <div class="action-card">
+          <div class="action-title">
+            <svg viewBox="0 0 24 24"><path d="M16 1l-3 3h2v2h2V4h2V1zm-4 7H4v14h16v-8h-2v6H6V10h6V8zM10 8h2v2h-2zm2-2h2v2h-2zm2-2h2v2h-2z"/></svg>
+            Transfer
+          </div>
+          <form class="action-form" id="transferForm" onsubmit="handleTransfer(event)">
+            <input type="text" id="transferAccountId" placeholder="Recipient ID" required />
+            <input type="number" id="transferAmount" placeholder="Amount" min="1" step="0.01" required />
+            <button type="submit" class="btn btn-transfer" id="transferButton">Transfer</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Transactions Table -->
+      <div class="table-section">
+        <div class="table-header">
+          <svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg>
+          Recent Transactions
+        </div>
+        <div class="table-container">
+          <table class="tx-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Amount</th>
+              </tr>
+            </thead>
+            <tbody id="transactionsBody">
+              <tr>
+                <td colspan="3" style="text-align: center; color: var(--text-secondary);">Loading transactions...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Status -->
+      <div class="status-bar">
+        <div class="status-dot"></div>
+        <span>Account active &amp; secured</span>
+      </div>
+
+      <!-- Logout -->
+      <a href="/logout" id="logoutButton" style="text-decoration: none;">
+        <button class="btn btn-outline" type="button">
+          <svg viewBox="0 0 24 24"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5-5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></svg>
+          Logout
+        </button>
+      </a>
+
+    </div>
+  </main>
+
+  <script>
+    // Read account data from URL query params (set by Flask redirect)
+    const params = new URLSearchParams(window.location.search);
+    const accountId = params.get('account_id');
+    let currentBalance = parseFloat(params.get('balance'));
+
+    if (!accountId) {
+      // Not authenticated — redirect back to login
+      window.location.href = '/';
+    } else {
+      document.getElementById('displayAccountId').textContent = accountId;
+      updateBalanceDisplay(currentBalance);
+      fetchTransactions();
+    }
+
+    function updateBalanceDisplay(amount) {
+      document.getElementById('displayBalance').textContent =
+        '\u20B9' + amount.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+    }
+
+    /* ---------- Deposit handler ---------- */
+    async function handleDeposit(event) {
+      event.preventDefault();
+      const input = document.getElementById('depositAmount');
+      const btn = document.getElementById('depositButton');
+      const amount = parseFloat(input.value);
+
+      if (!amount || amount <= 0) {
+        showToast('Please enter a valid amount.', 'error');
+        return;
+      }
+
+      btn.textContent = 'Processing...';
+      btn.disabled = true;
+
+      try {
+        const response = await fetch('/deposit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ account_id: accountId, amount: amount })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          currentBalance = data.new_balance;
+          updateBalanceDisplay(currentBalance);
+          // Update URL so a page refresh keeps the latest balance
+          const newUrl = `/dashboard?account_id=${accountId}&balance=${currentBalance}`;
+          window.history.replaceState(null, '', newUrl);
+          input.value = '';
+          fetchTransactions();
+          showToast(`Deposited \u20B9${amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })} successfully!`, 'success');
+        } else {
+          showToast(data.message || 'Deposit failed.', 'error');
+        }
+      } catch (err) {
+        showToast('Unable to reach the server.', 'error');
+      } finally {
+        btn.textContent = 'Deposit';
+        btn.disabled = false;
+      }
+    }
+
+    /* ---------- Withdraw handler ---------- */
+    async function handleWithdraw(event) {
+      event.preventDefault();
+      const input = document.getElementById('withdrawAmount');
+      const btn = document.getElementById('withdrawButton');
+      const amount = parseFloat(input.value);
+
+      if (!amount || amount <= 0) {
+        showToast('Please enter a valid amount.', 'error');
+        return;
+      }
+
+      if (amount > currentBalance) {
+        showToast('Insufficient funds for this withdrawal.', 'error');
+        return;
+      }
+
+      btn.textContent = 'Processing...';
+      btn.disabled = true;
+
+      try {
+        const response = await fetch('/withdraw', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ account_id: accountId, amount: amount })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          currentBalance = data.new_balance;
+          updateBalanceDisplay(currentBalance);
+          const newUrl = `/dashboard?account_id=${accountId}&balance=${currentBalance}`;
+          window.history.replaceState(null, '', newUrl);
+          input.value = '';
+          fetchTransactions();
+          showToast(`Withdrew \u20B9${amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })} successfully!`, 'success');
+        } else {
+          showToast(data.message || 'Withdrawal failed.', 'error');
+        }
+      } catch (err) {
+        showToast('Unable to reach the server.', 'error');
+      } finally {
+        btn.textContent = 'Withdraw';
+        btn.disabled = false;
+      }
+    }
+
+    /* ---------- Transfer handler ---------- */
+    async function handleTransfer(event) {
+      event.preventDefault();
+      const accountInput = document.getElementById('transferAccountId');
+      const amountInput = document.getElementById('transferAmount');
+      const btn = document.getElementById('transferButton');
+
+      const recipientId = accountInput.value.trim();
+      const amount = parseFloat(amountInput.value);
+
+      if (!recipientId || isNaN(amount) || amount <= 0) {
+        showToast('Please enter a valid recipient and amount.', 'error');
+        return;
+      }
+
+      btn.textContent = 'Wait…';
+      btn.disabled = true;
+
+      try {
+        const response = await fetch('/transfer', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ account_id: accountId, recipient_id: recipientId, amount: amount })
+        });
+        const data = await response.json();
+
+        if (data.success) {
+          showToast(`Transferred ₹${amount} successfully!`, 'success');
+          currentBalance = data.new_balance;
+          updateBalanceDisplay(currentBalance);
+          amountInput.value = '';
+          accountInput.value = '';
+          fetchTransactions();
+        } else {
+          showToast(data.message || 'Transfer failed.', 'error');
+        }
+      } catch (err) {
+        showToast('Server error.', 'error');
+      } finally {
+        btn.textContent = 'Transfer';
+        btn.disabled = false;
+      }
+    }
+
+    /* ---------- Fetch Transactions ---------- */
+    async function fetchTransactions() {
+      try {
+        const response = await fetch(`/transactions?account_id=${accountId}`);
+        const data = await response.json();
+        
+        const tbody = document.getElementById('transactionsBody');
+        tbody.innerHTML = ''; // clear existing
+
+        if (!data.success) {
+          tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: var(--red);">Error loading transactions</td></tr>`;
+          return;
+        }
+
+        if (data.transactions.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: var(--text-secondary);">No recent transactions</td></tr>`;
+          return;
+        }
+
+        data.transactions.forEach(tx => {
+          const tr = document.createElement('tr');
+          
+          // Date formatting
+          const dateObj = new Date(tx.timestamp + 'Z');
+          const dateStr = dateObj.toLocaleString('en-US');
+
+          // Sign formatting
+          let sign = '';
+          let typeClass = '';
+          if (tx.type === 'deposit') {
+            sign = '+';
+            typeClass = 'tx-type-deposit';
+          } else if (tx.type === 'withdraw') {
+            sign = '-';
+            typeClass = 'tx-type-withdraw';
+          } else if (tx.type === 'transfer_out') {
+            sign = '-';
+            typeClass = 'tx-type-transfer';
+          } else if (tx.type === 'transfer_in') {
+            sign = '+';
+            typeClass = 'tx-type-transfer';
+          }
+
+          const displayType = tx.type.replace('_', ' ');
+
+          tr.innerHTML = `
+            <td>${dateStr}</td>
+            <td class="${typeClass}">${displayType}</td>
+            <td style="font-weight: 600;">${sign} \u20B9${tx.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+      } catch (err) {
+        document.getElementById('transactionsBody').innerHTML = 
+          `<tr><td colspan="3" style="text-align: center; color: var(--red);">Failed to load transactions</td></tr>`;
+      }
+    }
+
+    /* ---------- Toast notification ---------- */
+    function showToast(message, type) {
+      const existing = document.getElementById('toast');
+      if (existing) existing.remove();
+
+      const toast = document.createElement('div');
+      toast.id = 'toast';
+      toast.className = 'toast ' + type;
+      toast.textContent = message;
+      document.body.appendChild(toast);
+
+      requestAnimationFrame(() => toast.classList.add('show'));
+
+      setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => toast.remove(), 400);
+      }, 3500);
+    }
+  </script>
+
+</body>
+</html>
