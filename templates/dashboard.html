@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Banking Dashboard - Account overview, analytics, loans and transactions">
+  <title>Dashboard | Banking Management System</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    /* ── Analytics Section ── */
+    .analytics-section {
+      margin-bottom: 32px;
+    }
+    .analytics-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 20px;
+    }
+    .chart-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .chart-card-header {
+      padding: 16px 20px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .chart-card-title {
+      font-weight: 700;
+      font-size: 0.88rem;
+      color: var(--primary-navy);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .chart-card-title svg { width: 16px; height: 16px; fill: currentColor; }
+    .chart-card-body { padding: 20px; position: relative; }
+    .chart-loading {
+      display: flex; align-items: center; justify-content: center;
+      height: 200px; color: var(--text-secondary); font-size: 0.85rem; gap: 8px;
+    }
+
+    /* Summary stat pills */
+    .summary-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .stat-pill {
+      background: var(--bg-main);
+      border-radius: 10px;
+      padding: 12px 14px;
+      border: 1px solid var(--card-border);
+    }
+    .stat-pill-label { font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-pill-value { font-size: 1rem; font-weight: 700; color: var(--text-primary); margin-top: 2px; }
+    .stat-pill-value.green  { color: var(--green); }
+    .stat-pill-value.orange { color: var(--orange); }
+    .stat-pill-value.blue   { color: var(--accent-blue); }
+    .stat-pill-value.purple { color: var(--purple, #7c3aed); }
+
+    /* Chart period toggle */
+    .period-toggle { display: flex; gap: 4px; }
+    .period-btn {
+      padding: 4px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 600;
+      border: 1px solid var(--card-border); background: transparent; color: var(--text-secondary);
+      cursor: pointer; transition: all 0.2s;
+    }
+    .period-btn.active {
+      background: var(--primary-navy); color: #fff; border-color: var(--primary-navy);
+    }
+    @media (max-width: 768px) {
+      .analytics-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="bg-shapes">
+    <div class="shape"></div>
+    <div class="shape"></div>
+    <div class="shape"></div>
+  </div>
+
+  <main class="dashboard-container">
+    <div class="card">
+
+      <!-- Header -->
+      <div class="dashboard-header">
+        <div class="header-left">
+          <p class="greeting">Welcome back</p>
+          <h1>Your Dashboard</h1>
+          <p class="subtitle" style="margin-bottom:0;">Account overview &amp; analytics</p>
+        </div>
+        <div class="header-right">
+          <a href="/admin" class="btn-admin">
+            <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 4l6 2.67V11c0 3.93-2.56 7.63-6 8.93-3.44-1.3-6-5-6-8.93V7.67L12 5zm-1 7h2v2h-2zm0-4h2v3h-2z"/></svg>
+            Admin Console
+          </a>
+          <a href="/logout" style="text-decoration:none;">
+            <button class="btn btn-outline" type="button">
+              <svg viewBox="0 0 24 24"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5-5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></svg>
+              Logout
+            </button>
+          </a>
+        </div>
+      </div>
+
+      <!-- Info Tiles: Account ID | Balance | Branch -->
+      <div class="info-grid">
+        <div class="info-tile">
+          <div class="tile-label">
+            <svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 4.86-2.16 4.86-4.86S14.7 2.28 12 2.28 7.14 4.44 7.14 7.14 9.3 12 12 12zm0 2.43c-3.24 0-9.72 1.63-9.72 4.86v2.43h19.44v-2.43c0-3.23-6.48-4.86-9.72-4.86z"/></svg>
+            Account ID
+          </div>
+          <div class="tile-value" id="displayAccountId">&#8212;</div>
+        </div>
+        <div class="info-tile balance-tile">
+          <div class="tile-label">
+            <svg viewBox="0 0 24 24"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1H6.5c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.88-4.4z"/></svg>
+            Balance
+          </div>
+          <div class="tile-value" id="displayBalance">&#8212;</div>
+        </div>
+        <div class="info-tile branch-tile">
+          <div class="tile-label">
+            <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+            Branch
+          </div>
+          <div class="tile-value" id="displayBranch">Loading&#8230;</div>
+          <span class="branch-pill" id="displayCity"></span>
+        </div>
+      </div>
+
+      <!-- Actions: Deposit / Withdraw / Transfer -->
+      <div class="actions-grid">
+        <div class="action-card">
+          <div class="action-title">
+            <svg viewBox="0 0 24 24"><path d="M19 14V6c0-1.1-.9-2-2-2H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zm-2 0H3V6h14v8zm-7-1c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm13-6v11c0 1.1-.9 2-2 2H4v-2h17V7h2z"/></svg>
+            Deposit
+          </div>
+          <form class="action-form" id="depositForm" onsubmit="handleDeposit(event)">
+            <input type="number" id="depositAmount" placeholder="Amount" min="1" step="0.01" required />
+            <button type="submit" class="btn btn-deposit" id="depositButton">Deposit</button>
+          </form>
+        </div>
+        <div class="action-card">
+          <div class="action-title">
+            <svg viewBox="0 0 24 24"><path d="M20 6H4c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 10H4V8h16v8zm-8-1c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3z"/></svg>
+            Withdraw
+          </div>
+          <form class="action-form" id="withdrawForm" onsubmit="handleWithdraw(event)">
+            <input type="number" id="withdrawAmount" placeholder="Amount" min="1" step="0.01" required />
+            <button type="submit" class="btn btn-withdraw" id="withdrawButton">Withdraw</button>
+          </form>
+        </div>
+        <div class="action-card">
+          <div class="action-title">
+            <svg viewBox="0 0 24 24"><path d="M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z"/></svg>
+            Transfer
+          </div>
+          <form class="action-form" id="transferForm" onsubmit="handleTransfer(event)">
+            <input type="text"   id="transferAccountId" placeholder="Recipient ID" required />
+            <input type="number" id="transferAmount"    placeholder="Amount" min="1" step="0.01" required />
+            <button type="submit" class="btn btn-transfer" id="transferButton">Transfer</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- ── Analytics Section ── -->
+      <div class="analytics-section">
+        <div class="section-title">
+          <svg viewBox="0 0 24 24"><path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/></svg>
+          Analytics &amp; Insights
+        </div>
+
+        <!-- Summary stat pills (from Account_Summary_View) -->
+        <div class="summary-stats" id="summaryStats" style="margin-bottom:20px;">
+          <div class="stat-pill">
+            <div class="stat-pill-label">Total Deposited</div>
+            <div class="stat-pill-value green" id="statDeposited">&#8212;</div>
+          </div>
+          <div class="stat-pill">
+            <div class="stat-pill-label">Total Withdrawn</div>
+            <div class="stat-pill-value orange" id="statWithdrawn">&#8212;</div>
+          </div>
+          <div class="stat-pill">
+            <div class="stat-pill-label">Transactions</div>
+            <div class="stat-pill-value blue" id="statTxCount">&#8212;</div>
+          </div>
+          <div class="stat-pill">
+            <div class="stat-pill-label">Active Loans</div>
+            <div class="stat-pill-value purple" id="statLoans">&#8212;</div>
+          </div>
+        </div>
+
+        <div class="analytics-grid">
+          <!-- Line Chart: Daily transaction volume -->
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <div class="chart-card-title">
+                <svg viewBox="0 0 24 24"><path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/></svg>
+                Transaction History (60 days)
+              </div>
+              <div class="period-toggle">
+                <button class="period-btn active" id="viewAll" onclick="switchView('all')">All</button>
+                <button class="period-btn" id="viewDeposit" onclick="switchView('deposit')">Deposits</button>
+                <button class="period-btn" id="viewWithdraw" onclick="switchView('withdraw')">Withdrawals</button>
+              </div>
+            </div>
+            <div class="chart-card-body">
+              <div class="chart-loading" id="lineChartLoading">
+                <svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:var(--accent-blue);animation:spin 1s linear infinite;">
+                  <path d="M12 6v3l4-4-4-4v3c-4.42 0-8 3.58-8 8 0 1.57.46 3.03 1.24 4.26L6.7 14.8c-.45-.83-.7-1.79-.7-2.8 0-3.31 2.69-6 6-6z"/>
+                </svg>
+                Loading chart data&hellip;
+              </div>
+              <canvas id="lineChart" style="display:none; max-height:240px;"></canvas>
+            </div>
+          </div>
+
+          <!-- Doughnut Chart: Transaction type breakdown -->
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <div class="chart-card-title">
+                <svg viewBox="0 0 24 24"><path d="M11 2v20c-5.07-.5-9-4.79-9-10s3.93-9.5 9-10zm2.03 0v8.99H22c-.47-4.74-4.24-8.52-8.97-8.99zm0 11.01V22c4.74-.47 8.5-4.25 8.97-8.99h-8.97z"/></svg>
+                Transaction Breakdown
+              </div>
+            </div>
+            <div class="chart-card-body" style="display:flex;flex-direction:column;align-items:center;">
+              <div class="chart-loading" id="doughnutLoading">
+                <svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:var(--accent-blue);animation:spin 1s linear infinite;">
+                  <path d="M12 6v3l4-4-4-4v3c-4.42 0-8 3.58-8 8 0 1.57.46 3.03 1.24 4.26L6.7 14.8c-.45-.83-.7-1.79-.7-2.8 0-3.31 2.69-6 6-6z"/>
+                </svg>
+              </div>
+              <canvas id="doughnutChart" style="display:none; max-height:200px; max-width:200px;"></canvas>
+              <div id="doughnutLegend" style="margin-top:12px;display:none;width:100%;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loan Section -->
+      <div class="section-title">
+        <svg viewBox="0 0 24 24"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1H6.5c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.88-4.4z"/></svg>
+        Loan Services
+      </div>
+      <div class="loan-grid">
+        <div class="loan-apply-card">
+          <div class="action-title" style="margin-bottom:10px;">
+            <svg viewBox="0 0 24 24" style="fill:#7c3aed;"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14l-5-5 1.41-1.41L12 14.17l7.59-7.59L21 8l-9 9z"/></svg>
+            Apply for a Loan
+          </div>
+          <p>Get instant credit with a competitive <strong>8.5% interest rate</strong>. Loan amount up to &#8377;1,00,00,000. Your application will be reviewed promptly.</p>
+          <form id="loanForm" onsubmit="handleLoanApply(event)" style="display:flex;flex-direction:column;gap:12px;">
+            <input type="number" id="loanAmount" placeholder="Loan amount (&#8377;)" min="1000" step="100" required
+              style="width:100%;padding:10px 14px;background:var(--input-bg);border:1px solid var(--input-border);border-radius:8px;font-family:Inter,sans-serif;font-size:0.95rem;" />
+            <button type="submit" class="btn btn-loan" id="loanButton">
+              <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:#fff;"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg>
+              Apply Now
+            </button>
+          </form>
+        </div>
+        <div class="loan-history-card">
+          <div class="loan-history-header">My Loan Applications</div>
+          <div class="loan-list" id="loanList"><div class="loan-empty">Loading loans&hellip;</div></div>
+        </div>
+      </div>
+
+      <!-- Recent Transactions Table -->
+      <div class="table-section">
+        <div class="table-header">
+          <svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg>
+          Recent Transactions
+        </div>
+        <div class="table-container">
+          <table class="tx-table">
+            <thead>
+              <tr><th>Date</th><th>Type</th><th>Amount</th></tr>
+            </thead>
+            <tbody id="transactionsBody">
+              <tr><td colspan="3" style="text-align:center;color:var(--text-secondary);">Loading&hellip;</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="status-bar">
+        <div class="status-dot"></div>
+        <span>Account active &amp; secured &mdash; powered by SQLite triggers &amp; views</span>
+      </div>
+
+    </div>
+  </main>
+
+  <style>
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+
+  <script>
+    /* ── Auth ── */
+    var params       = new URLSearchParams(window.location.search);
+    var accountId    = params.get('account_id');
+    var currentBalance = parseFloat(params.get('balance'));
+
+    if (!accountId) {
+      window.location.href = '/';
+    } else {
+      document.getElementById('displayAccountId').textContent = accountId;
+      updateBalanceDisplay(currentBalance);
+      fetchBranch();
+      fetchLoans();
+      fetchTransactions();
+      loadAccountSummary();
+      loadAnalytics();
+    }
+
+    function fmt(n) {
+      return '\u20b9' + parseFloat(n).toLocaleString('en-IN', { minimumFractionDigits: 2 });
+    }
+    function updateBalanceDisplay(amount) {
+      document.getElementById('displayBalance').textContent = fmt(amount);
+    }
+
+    /* ── Branch (from DB view via /branch) ── */
+    async function fetchBranch() {
+      try {
+        var res  = await fetch('/branch?account_id=' + accountId);
+        var data = await res.json();
+        if (data.success) {
+          document.getElementById('displayBranch').textContent = data.branch.branch_name;
+          document.getElementById('displayCity').textContent   = data.branch.city;
+        } else {
+          document.getElementById('displayBranch').textContent = 'Unassigned';
+        }
+      } catch (e) {
+        document.getElementById('displayBranch').textContent = 'Error';
+      }
+    }
+
+    /* ── Account Summary (Account_Summary_View) ── */
+    async function loadAccountSummary() {
+      try {
+        var res  = await fetch('/account-summary?account_id=' + accountId);
+        var data = await res.json();
+        if (data.success) {
+          var s = data.summary;
+          document.getElementById('statDeposited').textContent = fmt(s.total_deposited);
+          document.getElementById('statWithdrawn').textContent = fmt(s.total_withdrawn);
+          document.getElementById('statTxCount').textContent   = s.total_transactions + ' txns';
+          document.getElementById('statLoans').textContent     = s.total_loans + ' loan(s)';
+        }
+      } catch (e) { /* silent */ }
+    }
+
+    /* ── Chart.js Analytics ── */
+    var lineChart     = null;
+    var doughnutChart = null;
+    var analyticsData = null;
+
+    async function loadAnalytics() {
+      try {
+        var res  = await fetch('/analytics?account_id=' + accountId);
+        var data = await res.json();
+        if (!data.success) return;
+        analyticsData = data;
+        renderLineChart('all');
+        renderDoughnutChart(data.breakdown);
+      } catch (e) { /* silent */ }
+    }
+
+    function switchView(mode) {
+      document.querySelectorAll('.period-btn').forEach(function (b) { b.classList.remove('active'); });
+      document.getElementById(
+        mode === 'all' ? 'viewAll' : mode === 'deposit' ? 'viewDeposit' : 'viewWithdraw'
+      ).classList.add('active');
+      if (analyticsData) renderLineChart(mode);
+    }
+
+    function renderLineChart(mode) {
+      var daily   = analyticsData.daily;
+      var labels  = daily.map(function (d) {
+        var dt = new Date(d.day);
+        return dt.toLocaleDateString('en-IN', { month: 'short', day: 'numeric' });
+      });
+
+      var datasets = [];
+      if (mode === 'all' || mode === 'deposit') {
+        datasets.push({
+          label: 'Deposited',
+          data:  daily.map(function (d) { return d.deposited + d.transferred_in; }),
+          borderColor: '#10b981',
+          backgroundColor: 'rgba(16,185,129,0.08)',
+          borderWidth: 2.5,
+          pointRadius: 3,
+          pointHoverRadius: 6,
+          tension: 0.4,
+          fill: mode === 'deposit'
+        });
+      }
+      if (mode === 'all' || mode === 'withdraw') {
+        datasets.push({
+          label: 'Withdrawn',
+          data:  daily.map(function (d) { return d.withdrawn + d.transferred_out; }),
+          borderColor: '#f59e0b',
+          backgroundColor: 'rgba(245,158,11,0.08)',
+          borderWidth: 2.5,
+          pointRadius: 3,
+          pointHoverRadius: 6,
+          tension: 0.4,
+          fill: mode === 'withdraw'
+        });
+      }
+
+      var loading = document.getElementById('lineChartLoading');
+      var canvas  = document.getElementById('lineChart');
+
+      if (daily.length === 0) {
+        loading.textContent = 'No transaction data in the last 60 days.';
+        return;
+      }
+
+      loading.style.display = 'none';
+      canvas.style.display  = 'block';
+
+      if (lineChart) lineChart.destroy();
+      lineChart = new Chart(canvas, {
+        type: 'line',
+        data: { labels: labels, datasets: datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              position: 'top',
+              labels: {
+                font: { family: 'Inter', size: 11 },
+                color: '#6b7280',
+                boxWidth: 12,
+                padding: 14
+              }
+            },
+            tooltip: {
+              backgroundColor: '#1f2937',
+              titleColor: '#f9fafb',
+              bodyColor: '#d1d5db',
+              padding: 10,
+              cornerRadius: 8,
+              callbacks: {
+                label: function (ctx) {
+                  return ' ' + ctx.dataset.label + ': \u20b9' +
+                    parseFloat(ctx.raw).toLocaleString('en-IN', { minimumFractionDigits: 2 });
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: 'rgba(0,0,0,0.04)' },
+              ticks: { font: { family: 'Inter', size: 10 }, color: '#9ca3af', maxTicksLimit: 8 }
+            },
+            y: {
+              grid: { color: 'rgba(0,0,0,0.04)' },
+              ticks: {
+                font: { family: 'Inter', size: 10 }, color: '#9ca3af',
+                callback: function (v) { return '\u20b9' + v.toLocaleString('en-IN'); }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderDoughnutChart(breakdown) {
+      var loading = document.getElementById('doughnutLoading');
+      var canvas  = document.getElementById('doughnutChart');
+      var legend  = document.getElementById('doughnutLegend');
+
+      if (!breakdown || breakdown.length === 0) {
+        loading.textContent = 'No data.';
+        return;
+      }
+
+      loading.style.display = 'none';
+      canvas.style.display  = 'block';
+      legend.style.display  = 'block';
+
+      var colorMap = {
+        deposit:      '#10b981',
+        withdraw:     '#f59e0b',
+        transfer_out: '#3b82f6',
+        transfer_in:  '#8b5cf6'
+      };
+      var labels = breakdown.map(function (b) { return b.type.replace('_', ' '); });
+      var counts = breakdown.map(function (b) { return b.cnt; });
+      var colors = breakdown.map(function (b) { return colorMap[b.type] || '#6b7280'; });
+
+      if (doughnutChart) doughnutChart.destroy();
+      doughnutChart = new Chart(canvas, {
+        type: 'doughnut',
+        data: {
+          labels: labels,
+          datasets: [{
+            data: counts,
+            backgroundColor: colors,
+            borderColor: '#ffffff',
+            borderWidth: 3,
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          cutout: '68%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#1f2937',
+              titleColor: '#f9fafb',
+              bodyColor: '#d1d5db',
+              padding: 10,
+              cornerRadius: 8
+            }
+          }
+        }
+      });
+
+      // Custom legend
+      legend.innerHTML = breakdown.map(function (b, i) {
+        return '<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0;">' +
+          '<span style="display:flex;align-items:center;gap:6px;font-size:0.78rem;color:#6b7280;">' +
+            '<span style="width:10px;height:10px;border-radius:50%;background:' + colors[i] + ';flex-shrink:0;"></span>' +
+            b.type.replace('_', ' ') +
+          '</span>' +
+          '<span style="font-size:0.78rem;font-weight:700;color:#1f2937;">' + b.cnt + ' txns</span>' +
+        '</div>';
+      }).join('');
+    }
+
+    /* ── Loans ── */
+    async function fetchLoans() {
+      var list = document.getElementById('loanList');
+      try {
+        var res  = await fetch('/loan/status?account_id=' + accountId);
+        var data = await res.json();
+        list.innerHTML = '';
+        if (!data.loans || data.loans.length === 0) {
+          list.innerHTML = '<div class="loan-empty">No loan applications yet.</div>';
+          return;
+        }
+        data.loans.forEach(function (loan) {
+          var date = new Date(loan.applied_at + 'Z').toLocaleDateString('en-IN');
+          list.innerHTML +=
+            '<div class="loan-item">' +
+              '<div>' +
+                '<div class="loan-amount">' + fmt(loan.amount) + '</div>' +
+                '<div class="loan-meta">' + loan.interest_rate + '% p.a. &middot; Applied ' + date + '</div>' +
+              '</div>' +
+              '<span class="loan-badge badge-' + loan.status + '">' + loan.status + '</span>' +
+            '</div>';
+        });
+      } catch (e) {
+        list.innerHTML = '<div class="loan-empty" style="color:var(--red);">Failed to load loans.</div>';
+      }
+    }
+
+    async function handleLoanApply(event) {
+      event.preventDefault();
+      var input  = document.getElementById('loanAmount');
+      var btn    = document.getElementById('loanButton');
+      var amount = parseFloat(input.value);
+      if (!amount || amount <= 0) { showToast('Enter a valid loan amount.', 'error'); return; }
+      btn.textContent = 'Submitting\u2026'; btn.disabled = true;
+      try {
+        var res  = await fetch('/apply_loan', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({account_id:accountId, amount:amount}) });
+        var data = await res.json();
+        if (data.success) { showToast(data.message, 'success'); input.value = ''; fetchLoans(); }
+        else showToast(data.message || 'Application failed.', 'error');
+      } catch (e) { showToast('Unable to reach the server.', 'error'); }
+      finally { btn.innerHTML = 'Apply Now'; btn.disabled = false; }
+    }
+
+    /* ── Deposit ── */
+    async function handleDeposit(event) {
+      event.preventDefault();
+      var input = document.getElementById('depositAmount');
+      var btn   = document.getElementById('depositButton');
+      var amount = parseFloat(input.value);
+      if (!amount || amount <= 0) { showToast('Please enter a valid amount.', 'error'); return; }
+      btn.textContent = 'Processing\u2026'; btn.disabled = true;
+      try {
+        var res  = await fetch('/deposit', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_id:accountId,amount:amount})});
+        var data = await res.json();
+        if (data.success) {
+          currentBalance = data.new_balance; updateBalanceDisplay(currentBalance);
+          window.history.replaceState(null, '', '/dashboard?account_id=' + accountId + '&balance=' + currentBalance);
+          input.value = ''; fetchTransactions(); loadAnalytics(); loadAccountSummary();
+          showToast('Deposited ' + fmt(amount) + ' successfully!', 'success');
+        } else showToast(data.message || 'Deposit failed.', 'error');
+      } catch (e) { showToast('Unable to reach the server.', 'error'); }
+      finally { btn.textContent = 'Deposit'; btn.disabled = false; }
+    }
+
+    /* ── Withdraw ── */
+    async function handleWithdraw(event) {
+      event.preventDefault();
+      var input  = document.getElementById('withdrawAmount');
+      var btn    = document.getElementById('withdrawButton');
+      var amount = parseFloat(input.value);
+      if (!amount || amount <= 0) { showToast('Please enter a valid amount.', 'error'); return; }
+      if (amount > currentBalance) { showToast('Insufficient funds.', 'error'); return; }
+      btn.textContent = 'Processing\u2026'; btn.disabled = true;
+      try {
+        var res  = await fetch('/withdraw', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_id:accountId,amount:amount})});
+        var data = await res.json();
+        if (data.success) {
+          currentBalance = data.new_balance; updateBalanceDisplay(currentBalance);
+          window.history.replaceState(null, '', '/dashboard?account_id=' + accountId + '&balance=' + currentBalance);
+          input.value = ''; fetchTransactions(); loadAnalytics(); loadAccountSummary();
+          showToast('Withdrew ' + fmt(amount) + ' successfully!', 'success');
+        } else showToast(data.message || 'Withdrawal failed.', 'error');
+      } catch (e) { showToast('Unable to reach the server.', 'error'); }
+      finally { btn.textContent = 'Withdraw'; btn.disabled = false; }
+    }
+
+    /* ── Transfer ── */
+    async function handleTransfer(event) {
+      event.preventDefault();
+      var recipientId = document.getElementById('transferAccountId').value.trim();
+      var amountInput = document.getElementById('transferAmount');
+      var btn         = document.getElementById('transferButton');
+      var amount      = parseFloat(amountInput.value);
+      if (!recipientId || isNaN(amount) || amount <= 0) { showToast('Please enter a valid recipient and amount.', 'error'); return; }
+      btn.textContent = 'Wait\u2026'; btn.disabled = true;
+      try {
+        var res  = await fetch('/transfer', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_id:accountId,recipient_id:recipientId,amount:amount})});
+        var data = await res.json();
+        if (data.success) {
+          currentBalance = data.new_balance; updateBalanceDisplay(currentBalance);
+          amountInput.value = ''; document.getElementById('transferAccountId').value = '';
+          fetchTransactions(); loadAnalytics(); loadAccountSummary();
+          showToast('Transferred ' + fmt(amount) + ' successfully!', 'success');
+        } else showToast(data.message || 'Transfer failed.', 'error');
+      } catch (e) { showToast('Server error.', 'error'); }
+      finally { btn.textContent = 'Transfer'; btn.disabled = false; }
+    }
+
+    /* ── Transactions ── */
+    async function fetchTransactions() {
+      try {
+        var res  = await fetch('/transactions?account_id=' + accountId);
+        var data = await res.json();
+        var tbody = document.getElementById('transactionsBody');
+        tbody.innerHTML = '';
+        if (!data.success) { tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:var(--red);">Error loading transactions</td></tr>'; return; }
+        if (data.transactions.length === 0) { tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:var(--text-secondary);">No recent transactions</td></tr>'; return; }
+        data.transactions.forEach(function (tx) {
+          var dateStr   = new Date(tx.timestamp + 'Z').toLocaleString('en-IN');
+          var sign      = (tx.type === 'deposit' || tx.type === 'transfer_in') ? '+' : '-';
+          var typeClass = tx.type === 'deposit' ? 'tx-type-deposit'
+                        : tx.type === 'withdraw' ? 'tx-type-withdraw'
+                        : 'tx-type-transfer';
+          var tr = document.createElement('tr');
+          tr.innerHTML = '<td>' + dateStr + '</td>' +
+            '<td class="' + typeClass + '">' + tx.type.replace('_', ' ') + '</td>' +
+            '<td style="font-weight:600;">' + sign + ' ' + fmt(tx.amount) + '</td>';
+          tbody.appendChild(tr);
+        });
+      } catch (e) {
+        document.getElementById('transactionsBody').innerHTML =
+          '<tr><td colspan="3" style="text-align:center;color:var(--red);">Failed to load transactions</td></tr>';
+      }
+    }
+
+    /* ── Toast ── */
+    function showToast(message, type) {
+      var existing = document.getElementById('toast');
+      if (existing) existing.remove();
+      var toast = document.createElement('div');
+      toast.id = 'toast'; toast.className = 'toast ' + type; toast.textContent = message;
+      document.body.appendChild(toast);
+      requestAnimationFrame(function () { toast.classList.add('show'); });
+      setTimeout(function () { toast.classList.remove('show'); setTimeout(function () { toast.remove(); }, 400); }, 3500);
+    }
+  </script>
+
+</body>
+</html>

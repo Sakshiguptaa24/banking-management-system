@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Admin SQL Console - Banking Management System">
+  <title>Admin Console | Banking Management System</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <!-- noinspection HtmlUnknownTarget -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body class="admin-body">
+
+  <!-- Animated background -->
+  <div class="bg-shapes">
+    <div class="shape"></div>
+    <div class="shape"></div>
+    <div class="shape"></div>
+  </div>
+
+  <div class="admin-layout">
+
+    <!-- Top Nav -->
+    <nav class="admin-nav">
+      <div class="admin-nav-logo">
+        <div class="logo-dot"></div>
+        <h1>Admin SQL Console</h1>
+        <span class="nav-badge">RESTRICTED</span>
+      </div>
+      <div class="nav-right">
+        <a href="/dashboard" class="btn-dashboard">&#8592; Back to Dashboard</a>
+      </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="admin-main">
+
+      <!-- Left: SQL Editor + Results -->
+      <div class="console-panel">
+
+        <!-- SQL Editor Card -->
+        <div class="console-card">
+          <div class="console-card-header">
+            <h2>
+              <svg viewBox="0 0 24 24"><path d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z"/></svg>
+              SQL Query Editor
+            </h2>
+            <span style="font-size:0.75rem;color:#4b5563;">SQLite 3 &middot; bank.db</span>
+          </div>
+          <textarea
+            id="sqlEditor"
+            class="sql-editor"
+            placeholder="-- Type your SQL query here&#10;-- Example: SELECT * FROM Users LIMIT 10"
+            spellcheck="false"
+          ></textarea>
+          <div class="sql-toolbar">
+            <button class="btn-execute" id="executeBtn" onclick="executeQuery()">
+              <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              Execute
+            </button>
+            <button class="btn-clear" onclick="clearEditor()">&#10005; Clear</button>
+            <span class="preset-label">Quick:</span>
+            <button class="btn-preset" onclick="setPreset('SELECT * FROM Users;')">Users</button>
+            <button class="btn-preset" onclick="setPreset('SELECT * FROM Branches;')">Branches</button>
+            <button class="btn-preset" onclick="setPreset('SELECT * FROM Loans ORDER BY applied_at DESC;')">Loans</button>
+            <button class="btn-preset" onclick="setPreset('SELECT * FROM Transactions ORDER BY timestamp DESC LIMIT 20;')">Transactions</button>
+            <button class="btn-preset" id="schemaPresetBtn">Schema</button>
+            <button class="btn-preset" id="joinPresetBtn">JOIN</button>
+          </div>
+        </div>
+
+        <!-- Results Card -->
+        <div class="console-card">
+          <div class="console-card-header">
+            <h2>
+              <svg viewBox="0 0 24 24"><path d="M3 9h14V7H3v2zm0 4h14v-2H3v2zm0 4h14v-2H3v2zm16 0h2v-2h-2v2zm0-10v2h2V7h-2zm0 6h2v-2h-2v2z"/></svg>
+              Results
+            </h2>
+            <span id="resultsMeta" style="font-size:0.75rem;color:#4b5563;"></span>
+          </div>
+
+          <div id="resultsStatus" class="results-status idle">
+            <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+            Ready &mdash; write a query and click Execute
+          </div>
+
+          <div id="resultsContent">
+            <div class="results-placeholder">
+              <svg viewBox="0 0 24 24"><path d="M20 6H4c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-5 7H4v-2h11v2zm-3-4H4V7h8v2zm8 8H4v-2h16v2zm0-4h-2V7h2v6z"/></svg>
+              Your query results will appear here
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right: Schema + Audit Log -->
+      <div class="right-panel">
+
+        <!-- Schema Quick-Reference -->
+        <div class="schema-card">
+          <div class="schema-card-header">
+            <h2>
+              <svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm2-4h12v2H6zm14 8H4c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2v-8c0-1.1-.9-2-2-2zm0 10H4v-8h16v8z"/></svg>
+              Database Tables
+            </h2>
+          </div>
+          <div class="schema-list" id="schemaList">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Audit Log -->
+        <div class="audit-card">
+          <div class="audit-card-header">
+            <h2>
+              <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14l-5-5 1.41-1.41L12 14.17l7.59-7.59L21 8l-9 9z"/></svg>
+              Audit Log
+            </h2>
+            <button class="btn-refresh-audit" onclick="loadAuditLog()">&#8635; Refresh</button>
+          </div>
+          <div class="audit-list" id="auditList">
+            <div class="audit-empty">Loading audit log&hellip;</div>
+          </div>
+        </div>
+
+      </div>
+    </div><!-- /admin-main -->
+  </div><!-- /admin-layout -->
+
+  <script>
+    /* ── Preset buttons that need quotes — set via JS to avoid HTML attr quoting issues ── */
+    document.getElementById('schemaPresetBtn').onclick = function () {
+      setPreset("SELECT name, sql FROM sqlite_master WHERE type='table' ORDER BY name;");
+    };
+    document.getElementById('joinPresetBtn').onclick = function () {
+      setPreset('SELECT u.account_id, u.balance, b.branch_name, b.city FROM Users u LEFT JOIN Branches b ON u.branch_id = b.branch_id;');
+    };
+
+    /* ── Keyboard shortcut: Ctrl+Enter to execute ── */
+    document.getElementById('sqlEditor').addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        executeQuery();
+      }
+    });
+
+    /* ── Preset Queries ── */
+    function setPreset(sql) {
+      document.getElementById('sqlEditor').value = sql;
+      document.getElementById('sqlEditor').focus();
+    }
+
+    function clearEditor() {
+      document.getElementById('sqlEditor').value = '';
+      setStatus('idle', 'Ready \u2014 write a query and click Execute');
+      document.getElementById('resultsContent').innerHTML =
+        '<div class="results-placeholder">' +
+          '<svg viewBox="0 0 24 24"><path d="M20 6H4c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-5 7H4v-2h11v2zm-3-4H4V7h8v2zm8 8H4v-2h16v2zm0-4h-2V7h2v6z"/></svg>' +
+          'Your query results will appear here' +
+        '</div>';
+      document.getElementById('resultsMeta').textContent = '';
+    }
+
+    /* ── Status helper ── */
+    function setStatus(type, message) {
+      var el = document.getElementById('resultsStatus');
+      el.className = 'results-status ' + type;
+      var iconPaths = {
+        idle:    'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z',
+        loading: 'M12 6v3l4-4-4-4v3c-4.42 0-8 3.58-8 8 0 1.57.46 3.03 1.24 4.26L6.7 14.8c-.45-.83-.7-1.79-.7-2.8 0-3.31 2.69-6 6-6zm6.76 1.74L17.3 9.2c.44.84.7 1.79.7 2.8 0 3.31-2.69 6-6 6v-3l-4 4 4 4v-3c4.42 0 8-3.58 8-8 0-1.57-.46-3.03-1.24-4.26z',
+        success: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z',
+        error:   'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z',
+        dml:     'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z'
+      };
+      el.innerHTML =
+        '<svg viewBox="0 0 24 24"><path d="' + (iconPaths[type] || iconPaths.idle) + '"/></svg>' +
+        message;
+    }
+
+    /* ── Execute Query ── */
+    async function executeQuery() {
+      var query = document.getElementById('sqlEditor').value.trim();
+      if (!query) { setStatus('error', 'Please enter a SQL query.'); return; }
+
+      var btn = document.getElementById('executeBtn');
+      btn.disabled = true;
+      btn.innerHTML =
+        '<svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:#fff;animation:spin 0.8s linear infinite;">' +
+          '<path d="M12 6v3l4-4-4-4v3c-4.42 0-8 3.58-8 8 0 1.57.46 3.03 1.24 4.26L6.7 14.8c-.45-.83-.7-1.79-.7-2.8 0-3.31 2.69-6 6-6z"/>' +
+        '</svg> Running\u2026';
+
+      setStatus('loading', 'Executing query\u2026');
+      document.getElementById('resultsContent').innerHTML = '';
+      document.getElementById('resultsMeta').textContent = '';
+
+      try {
+        var res  = await fetch('/admin/sql', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: query })
+        });
+        var data = await res.json();
+
+        if (!data.success) {
+          setStatus('error', '\u26a0 SQLite Error: ' + data.message);
+          document.getElementById('resultsContent').innerHTML =
+            '<div style="padding:20px;font-family:monospace;color:#f87171;font-size:0.85rem;white-space:pre-wrap;background:rgba(239,68,68,0.05);margin:0;">' +
+            escapeHtml(data.message) + '</div>';
+          loadAuditLog();
+          return;
+        }
+
+        if (data.type === 'select') {
+          var count = data.rows.length;
+          setStatus('success', '\u2713 ' + count + ' row' + (count !== 1 ? 's' : '') + ' returned');
+          document.getElementById('resultsMeta').textContent = data.columns.length + ' columns';
+
+          if (count === 0) {
+            document.getElementById('resultsContent').innerHTML =
+              '<div class="results-placeholder" style="padding:24px;">Query returned 0 rows.</div>';
+          } else {
+            var headers = data.columns.map(function (c) { return '<th>' + escapeHtml(c) + '</th>'; }).join('');
+            var rows = data.rows.map(function (row) {
+              return '<tr>' + row.map(function (cell) {
+                var v = escapeHtml(String(cell === null || cell === undefined ? 'NULL' : cell));
+                return '<td title="' + v + '">' + v + '</td>';
+              }).join('') + '</tr>';
+            }).join('');
+            document.getElementById('resultsContent').innerHTML =
+              '<div class="results-table-wrap">' +
+                '<table class="results-table">' +
+                  '<thead><tr>' + headers + '</tr></thead>' +
+                  '<tbody>' + rows + '</tbody>' +
+                '</table>' +
+              '</div>';
+          }
+
+        } else {
+          var msg = data.message;
+          setStatus('dml', '\u2713 ' + msg);
+          var affectedHtml = (data.rows_affected >= 0)
+            ? '<div style="font-size:0.78rem;color:#6b7280;margin-top:2px;">Rows affected: ' + data.rows_affected + '</div>'
+            : '';
+          document.getElementById('resultsContent').innerHTML =
+            '<div style="padding:20px 24px;display:flex;align-items:center;gap:12px;">' +
+              '<svg viewBox="0 0 24 24" style="width:28px;height:28px;fill:#60a5fa;flex-shrink:0;">' +
+                '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>' +
+              '</svg>' +
+              '<div>' +
+                '<div style="font-weight:700;color:#e2e8f0;font-size:0.9rem;">' + escapeHtml(msg) + '</div>' +
+                affectedHtml +
+              '</div>' +
+            '</div>';
+        }
+        loadAuditLog();
+
+      } catch (err) {
+        setStatus('error', 'Network error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML =
+          '<svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:#fff;"><path d="M8 5v14l11-7z"/></svg> Execute';
+      }
+    }
+
+    /* ── Audit Log ── */
+    async function loadAuditLog() {
+      var list = document.getElementById('auditList');
+      try {
+        var res  = await fetch('/admin/audit-log');
+        var data = await res.json();
+        if (!data.logs || data.logs.length === 0) {
+          list.innerHTML = '<div class="audit-empty">No audit entries yet.</div>';
+          return;
+        }
+        list.innerHTML = data.logs.map(function (log) {
+          var time   = new Date(log.timestamp + 'Z').toLocaleString('en-IN');
+          var action = log.action || '';
+          var cls = 'type-default';
+          if (action.indexOf('SQL') === 0)    cls = 'type-sql';
+          else if (action.indexOf('LOAN') >= 0)  cls = 'type-loan';
+          else if (action.indexOf('TRANS') >= 0) cls = 'type-transfer';
+          return '<div class="audit-entry">' +
+            '<span class="audit-action ' + cls + '">' + escapeHtml(action) + '</span>' +
+            '<div class="audit-detail">' + escapeHtml(log.details || '\u2014') + '</div>' +
+            '<div class="audit-meta">' + escapeHtml(log.account_id || 'system') + ' &middot; ' + time + '</div>' +
+          '</div>';
+        }).join('');
+      } catch (e) {
+        list.innerHTML = '<div class="audit-empty" style="color:#f87171;">Failed to load audit log.</div>';
+      }
+    }
+
+    /* ── Schema Quick-Reference ── */
+    var TABLES = [
+      { name: 'Users',        hint: 'account_id, password, balance, branch_id' },
+      { name: 'Transactions', hint: 'transaction_id, account_id, type, amount, timestamp' },
+      { name: 'Loans',        hint: 'loan_id, account_id, amount, interest_rate, status' },
+      { name: 'Branches',     hint: 'branch_id, branch_name, city' },
+      { name: 'Audit_Log',    hint: 'log_id, account_id, action, details, timestamp' }
+    ];
+
+    function renderSchema() {
+      document.getElementById('schemaList').innerHTML = TABLES.map(function (t) {
+        return '<div class="schema-table-item" title="Click to SELECT all from ' + t.name + '">' +
+          '<div class="schema-table-icon">' +
+            '<svg viewBox="0 0 24 24"><path d="M20 6H4c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 10H4V8h16v8zm-5-4H4v-2h11v2zm-3-4H4V7h8v2z"/></svg>' +
+          '</div>' +
+          '<div>' +
+            '<div class="schema-table-name">' + t.name + '</div>' +
+            '<div class="schema-table-hint">' + t.hint + '</div>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+
+      /* Attach click handlers separately so no inline quotes clash */
+      var items = document.querySelectorAll('.schema-table-item');
+      TABLES.forEach(function (t, i) {
+        items[i].addEventListener('click', function () {
+          setPreset('SELECT * FROM ' + t.name + ';');
+        });
+      });
+    }
+
+    /* ── HTML Escape ── */
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    /* ── Init ── */
+    renderSchema();
+    loadAuditLog();
+  </script>
+
+</body>
+</html>
